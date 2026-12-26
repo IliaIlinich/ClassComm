@@ -11,9 +11,22 @@ with a code and send ideas, and the educator sees a live AI summary. Nobody need
 
 You need Python 3.13 or newer and a free Groq key from <https://console.groq.com/keys>.
 
+Follow the steps for your system: **Windows** commands are for PowerShell, **macOS and Linux**
+commands are for the Terminal.
+
 ### First-time setup
 
-From the project folder, install the API:
+From the project folder, install the API.
+
+**Windows**
+
+```powershell
+cd backend
+py -m venv .venv
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+```
+
+**macOS and Linux**
 
 ```sh
 cd backend
@@ -22,7 +35,9 @@ source .venv/bin/activate
 pip install -r requirements-dev.txt
 ```
 
-Then create a file named `backend/.env` containing your key:
+On Debian or Ubuntu, if the `venv` command fails, run `sudo apt install python3-venv` and try again.
+
+Then, on any system, create a file named `backend/.env` containing your key:
 
 ```sh
 GROQ_API_KEY="your-groq-key"
@@ -36,6 +51,16 @@ You need two terminals, both opened in the project folder.
 
 **Terminal 1: the API**
 
+Windows:
+
+```powershell
+cd backend
+Get-Content .env | ForEach-Object { if ($_ -match '^(\w+)="?([^"]*)"?$') { Set-Item "env:$($Matches[1])" $Matches[2] } }
+.venv\Scripts\python -m uvicorn app.main:app --reload
+```
+
+macOS and Linux:
+
 ```sh
 cd backend
 source .venv/bin/activate
@@ -43,10 +68,18 @@ set -a; source .env; set +a
 uvicorn app.main:app --reload
 ```
 
-The `set -a` line loads the key from `.env`. Run it in each new terminal before starting the API,
-because the app does not read `.env` by itself.
+The `Get-Content` line (Windows) or `set -a` line (macOS and Linux) loads the key from `.env`. Run it
+in each new terminal before starting the API, because the app does not read `.env` by itself.
 
 **Terminal 2: the website**
+
+Windows:
+
+```powershell
+py -m http.server 5500 --directory docs
+```
+
+macOS and Linux:
 
 ```sh
 python3 -m http.server 5500 --directory docs
@@ -56,6 +89,15 @@ Open <http://localhost:5500>. To stop the app, press `Ctrl+C` in both terminals.
 
 ### Run the tests
 
+Windows:
+
+```powershell
+cd backend
+.venv\Scripts\python -m pytest
+```
+
+macOS and Linux:
+
 ```sh
 cd backend
 source .venv/bin/activate
@@ -64,7 +106,10 @@ pytest
 
 ### If something goes wrong
 
-- **"The server has no GROQ_API_KEY."** Stop the API, run the `set -a` line, and start it again.
+- **"The server has no GROQ_API_KEY."** Stop the API, run the line that loads the key (`Get-Content` on
+  Windows, `set -a` on macOS and Linux), and start it again.
+- **Windows does not recognize `py`.** Install Python from <https://www.python.org/downloads/>, then
+  open a new terminal. If it is already installed, try `python` instead of `py`.
 - **The website cannot reach the API.** Check that <http://localhost:8000/health> shows
   `{"status":"ok"}`, and open the website with `localhost`, not `127.0.0.1`.
 - **"Address already in use."** The app is probably still running in another terminal. Stop it there.

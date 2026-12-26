@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Collect and summarize a class's ideas live.">
+  <title>ClassComm</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app" v-cloak>
+    <header class="header">
+      <h1 class="logo">ClassComm</h1>
+      <button v-if="screen === 'educator'" class="button button-quiet" :disabled="isBusy" @click="closeRoom">
+        Close room
+      </button>
+      <button v-else-if="screen === 'child'" class="button button-quiet" @click="goTo('home')">Leave</button>
+    </header>
+
+    <main>
+      <p v-if="error" class="message message-error" role="alert">{{ error }}</p>
+      <p v-else-if="!isServerReady" class="message" role="status">
+        Waking up the server. This can take about a minute.
+      </p>
+
+      <!-- Home -->
+      <div v-if="screen === 'home'" class="choices">
+        <form class="card" @submit.prevent="joinRoom">
+          <h2><label for="code">Join a room</label></h2>
+          <p>Type the code your educator shows you.</p>
+          <input id="code" v-model.trim="code" class="code-input" maxlength="5" autocomplete="off"
+            autocapitalize="characters" spellcheck="false" required>
+          <button class="button" :disabled="isBusy">Join</button>
+        </form>
+
+        <section class="card">
+          <h2>I am an educator</h2>
+          <p>Create a room and watch the ideas of your class come together.</p>
+          <button class="button button-secondary" :disabled="isBusy" @click="createRoom">Create a room</button>
+        </section>
+      </div>
+
+      <!-- Child -->
+      <form v-else-if="screen === 'child'" class="card card-narrow" @submit.prevent="sendIdea">
+        <h2><label for="idea">What is your idea?</label></h2>
+        <p>Please do not write your name, address or other private things.</p>
+        <textarea id="idea" v-model="idea" rows="5" maxlength="300" required @input="ideaWasSent = false"></textarea>
+        <p class="counter">{{ idea.length }} / 300</p>
+        <button class="button" :disabled="isBusy || !idea.trim()">Send my idea</button>
+        <p v-if="ideaWasSent" class="message message-success" role="status">
+          Your idea was sent! You can send another one.
+        </p>
+      </form>
+
+      <!-- Educator -->
+      <template v-else>
+        <section class="room-bar">
+          <p>Room code <strong class="room-code">{{ room.code }}</strong></p>
+          <p><strong class="idea-count">{{ summary.ideas.length }}</strong> ideas</p>
+        </section>
+
+        <p v-if="summary.error" class="message message-error" role="alert">
+          {{ summary.error }} New ideas are still being saved, and we will try again soon.
+        </p>
+        <p v-else-if="!summary.is_up_to_date" class="message" role="status">
+          New ideas are waiting. The summary updates about every 45 seconds.
+        </p>
+        <p v-else-if="!summary.ideas.length" class="message">Waiting for the first idea.</p>
+
+        <section class="card">
+          <h2>Past 5 minutes</h2>
+          <p>{{ summary.recent_summary || "No recent ideas to summarize." }}</p>
+        </section>
+
+        <section class="groups" aria-label="Summary of ideas">
+          <article v-for="group in summary.groups" :key="group.title" class="card">
+            <h2>{{ group.title }}</h2>
+            <p>{{ group.summary }}</p>
+            <p class="group-count">{{ group.count }} {{ group.count === 1 ? "idea" : "ideas" }}</p>
+            <div class="actions">
+              <button class="button button-quiet" :class="{ 'button-approved': decisionOn(group) === 'approved' }"
+                :aria-pressed="decisionOn(group) === 'approved'" :disabled="isPreviewing"
+                @click="decide(groupText(group), 'approved')">Approve</button>
+              <button class="button button-quiet" :class="{ 'button-denied': decisionOn(group) === 'denied' }"
+                :aria-pressed="decisionOn(group) === 'denied'" :disabled="isPreviewing"
+                @click="decide(groupText(group), 'denied')">Deny</button>
+              <strong v-if="decisionOn(group) === 'sent'">Sent</strong>
+            </div>
+          </article>
+        </section>
+
+        <details v-if="summary.ideas.length" class="card">
+          <summary>Show every idea (not checked by AI)</summary>
+          <ul>
+            <li v-for="(text, index) in summary.ideas" :key="index">{{ text }}</li>
+          </ul>
+        </details>
+
+        <section v-if="summary.ideas.length" class="card">
+          <h2>Send to Claude</h2>
+          <template v-if="isPreviewing">
+            <textarea v-if="isEditing" v-model="prompt" rows="12" aria-label="Prompt for Claude"></textarea>
+            <p v-else class="prompt">{{ prompt }}</p>
+            <div class="actions">
+              <button class="button" :disabled="!prompt.trim()" @click="sendPrompt">Send to Claude</button>
+              <button class="button button-secondary" @click="isEditing = !isEditing">
+                {{ isEditing ? "Done editing" : "Edit" }}
+              </button>
+              <button class="button button-quiet" @click="isPreviewing = false">Cancel</button>
+            </div>
+          </template>
+          <template v-else>
+            <p>Approved summaries ready to send: {{ approvedTexts.length }}</p>
+            <ul v-if="approvedTexts.length">
+              <li v-for="text in approvedTexts" :key="text" class="approved">
+                <span class="approved-text">{{ text }}</span>
+                <button class="button button-quiet" @click="decide(text, 'denied')">Remove</button>
+              </li>
+            </ul>
+            <div class="actions">
+              <button class="button" :disabled="!approvedTexts.length" @click="previewPrompt">Preview prompt</button>
+            </div>
+          </template>
+          <p v-if="claudeMessage" class="message" role="status">{{ claudeMessage }}</p>
+        </section>
+      </template>
+    </main>
+  </div>
+
+  <script src="js/vue.global.prod.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -9,24 +9,65 @@ with a code and send ideas, and the educator sees a live AI summary. Nobody need
 
 ## Run it on your computer
 
-Create a free key at <https://console.groq.com/keys>, then start the API:
+You need Python 3.13 or newer and a free Groq key from <https://console.groq.com/keys>.
+
+### First-time setup
+
+From the project folder, install the API:
 
 ```sh
 cd backend
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements-dev.txt
-export GROQ_API_KEY="your-groq-key"
+```
+
+Then create a file named `backend/.env` containing your key:
+
+```sh
+GROQ_API_KEY="your-groq-key"
+```
+
+Git ignores this file, so the key stays on your computer. Never put the real key in this README.
+
+### Start the app
+
+You need two terminals, both opened in the project folder.
+
+**Terminal 1: the API**
+
+```sh
+cd backend
+source .venv/bin/activate
+set -a; source .env; set +a
 uvicorn app.main:app --reload
 ```
 
-In a second terminal, start the website and open <http://localhost:5500>:
+The `set -a` line loads the key from `.env`. Run it in each new terminal before starting the API,
+because the app does not read `.env` by itself.
+
+**Terminal 2: the website**
 
 ```sh
 python3 -m http.server 5500 --directory docs
 ```
 
-Run the tests from `backend/` with `pytest`.
+Open <http://localhost:5500>. To stop the app, press `Ctrl+C` in both terminals.
+
+### Run the tests
+
+```sh
+cd backend
+source .venv/bin/activate
+pytest
+```
+
+### If something goes wrong
+
+- **"The server has no GROQ_API_KEY."** Stop the API, run the `set -a` line, and start it again.
+- **The website cannot reach the API.** Check that <http://localhost:8000/health> shows
+  `{"status":"ok"}`, and open the website with `localhost`, not `127.0.0.1`.
+- **"Address already in use."** The app is probably still running in another terminal. Stop it there.
 
 ## Send ideas to Claude
 
